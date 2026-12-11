@@ -1,0 +1,347 @@
+openapi: 3.0.3
+info:
+  title: VyshBuild API
+  version: 1.0.0
+  description: >
+    Educational CI-lite API Gateway for homework submission storage and synchronous
+    build-readiness analysis. Clients communicate exclusively with the Gateway.
+servers:
+  - url: http://localhost:8080
+    description: Local Gateway
+paths:
+  /health:
+    get:
+      summary: Gateway and downstream health status
+      tags: [System]
+      responses:
+        "200":
+          description: Gateway is running and reports downstream service status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /submissions:
+    post:
+      summary: Submit homework archive and run synchronous build analysis
+      tags: [Submissions]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [studentId, assignmentId, file]
+              properties:
+                studentId:
+                  type: string
+                  example: ivanov
+                assignmentId:
+                  type: string
+                  example: hw-03
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Submission stored and analyzed
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionResult"
+        "400":
+          description: Missing or invalid form fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Uploaded file exceeds maximum size limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: File storing or file analysis service is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /submissions/{id}:
+    get:
+      summary: Get submission metadata and its latest build report
+      tags: [Submissions]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Submission metadata and latest report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionResult"
+        "400":
+          description: Invalid submission UUID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Submission not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Downstream service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /submissions/{id}/analysis:
+    post:
+      summary: Re-run synchronous build analysis for an existing submission
+      tags: [Submissions]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: New build report created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuildReport"
+        "404":
+          description: Submission not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Downstream service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /submissions/{id}/file:
+    get:
+      summary: Download original submitted file
+      tags: [Submissions]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Raw artifact bytes
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Submission not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: File storing service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /submissions/{id}/card:
+    get:
+      summary: HTML build card visualization for a submission
+      tags: [Visualization]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: HTML build card
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          description: Submission not found
+        "503":
+          description: Downstream service unavailable
+  /assignments/{assignmentId}/reports:
+    get:
+      summary: Teacher summary of latest build reports for an assignment
+      tags: [Assignments]
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: hw-03
+      responses:
+        "200":
+          description: Assignment build summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentSummary"
+        "503":
+          description: File analysis service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /assignments/{assignmentId}/dashboard:
+    get:
+      summary: HTML build dashboard for an assignment
+      tags: [Visualization]
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: hw-03
+      responses:
+        "200":
+          description: HTML dashboard table
+          content:
+            text/html:
+              schema:
+                type: string
+        "503":
+          description: File analysis service unavailable
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        service:
+          type: string
+          example: gateway
+        services:
+          type: object
+          additionalProperties:
+            type: string
+    Submission:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+        assignmentId:
+          type: string
+        fileName:
+          type: string
+        fileSize:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    CheckResult:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [PASSED, WARNING, FAILED, SKIPPED]
+        details:
+          type: string
+    BuildReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        submissionId:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+        assignmentId:
+          type: string
+        fileName:
+          type: string
+        status:
+          type: string
+          enum: [SUCCESS, FAILED]
+        success:
+          type: boolean
+        summary:
+          type: string
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/CheckResult"
+        createdAt:
+          type: string
+          format: date-time
+    SubmissionResult:
+      type: object
+      properties:
+        submission:
+          $ref: "#/components/schemas/Submission"
+        report:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/BuildReport"
+    AssignmentSummary:
+      type: object
+      properties:
+        assignmentId:
+          type: string
+        total:
+          type: integer
+        passed:
+          type: integer
+        failed:
+          type: integer
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/BuildReport"
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        service:
+          type: string
+        submissionId:
+          type: string
+          format: uuid
+        retryEndpoint:
+          type: string

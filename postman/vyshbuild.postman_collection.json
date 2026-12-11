@@ -1,0 +1,302 @@
+{
+  "info": {
+    "_postman_id": "7f3c8d45-61b7-4a92-9c83-21f4b0c7e1a2",
+    "name": "VyshBuild API",
+    "description": "End-to-end Postman collection for VyshBuild (API Gateway -> File Storing -> File Analysis).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "assignmentId",
+      "value": "hw-03"
+    },
+    {
+      "key": "submissionId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Gateway reports status', function () { pm.expect(data.service).to.eql('gateway'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "2. Submit Good Project (Green)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('submissionId', data.submission.id);",
+              "pm.test('Build succeeded', function () {",
+              "  pm.expect(data.report.status).to.eql('SUCCESS');",
+              "  pm.expect(data.report.success).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "studentId", "value": "ivanov", "type": "text" },
+            { "key": "assignmentId", "value": "{{assignmentId}}", "type": "text" },
+            { "key": "file", "type": "file", "src": "samples/good-project.zip" }
+          ]
+        },
+        "url": "{{baseUrl}}/submissions"
+      }
+    },
+    {
+      "name": "3. Submit Project with Warnings (Green + Warning)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.test('Build succeeded with warning', function () {",
+              "  pm.expect(data.report.status).to.eql('SUCCESS');",
+              "  const hasWarn = data.report.checks.some(c => c.status === 'WARNING');",
+              "  pm.expect(hasWarn).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "studentId", "value": "petrov", "type": "text" },
+            { "key": "assignmentId", "value": "{{assignmentId}}", "type": "text" },
+            { "key": "file", "type": "file", "src": "samples/with-build-output.zip" }
+          ]
+        },
+        "url": "{{baseUrl}}/submissions"
+      }
+    },
+    {
+      "name": "4. Submit Project without Entry Point (Red)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.test('Build failed', function () { pm.expect(data.report.status).to.eql('FAILED'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "studentId", "value": "sidorov", "type": "text" },
+            { "key": "assignmentId", "value": "{{assignmentId}}", "type": "text" },
+            { "key": "file", "type": "file", "src": "samples/no-main.zip" }
+          ]
+        },
+        "url": "{{baseUrl}}/submissions"
+      }
+    },
+    {
+      "name": "5. Submit README-Only Archive (Red)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.test('Build failed', function () { pm.expect(data.report.success).to.eql(false); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "studentId", "value": "smirnov", "type": "text" },
+            { "key": "assignmentId", "value": "{{assignmentId}}", "type": "text" },
+            { "key": "file", "type": "file", "src": "samples/readme-only.zip" }
+          ]
+        },
+        "url": "{{baseUrl}}/submissions"
+      }
+    },
+    {
+      "name": "6. Submit Empty File (Red)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.test('Build failed on size check', function () { pm.expect(data.report.success).to.eql(false); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "studentId", "value": "kuznetsov", "type": "text" },
+            { "key": "assignmentId", "value": "{{assignmentId}}", "type": "text" },
+            { "key": "file", "type": "file", "src": "samples/empty.zip" }
+          ]
+        },
+        "url": "{{baseUrl}}/submissions"
+      }
+    },
+    {
+      "name": "7. Get Submission Details & Latest Report",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Contains submission and report', function () {",
+              "  pm.expect(data.submission.id).to.eql(pm.collectionVariables.get('submissionId'));",
+              "  pm.expect(data.report).to.not.be.null;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/submissions/{{submissionId}}"
+      }
+    },
+    {
+      "name": "8. Download Submitted File",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/submissions/{{submissionId}}/file"
+      }
+    },
+    {
+      "name": "9. Re-run Analysis for Submission",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.test('Returned fresh build report', function () { pm.expect(data.submissionId).to.eql(pm.collectionVariables.get('submissionId')); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/submissions/{{submissionId}}/analysis"
+      }
+    },
+    {
+      "name": "10. Get Assignment Summary (Teacher JSON)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Summary counts match reports array', function () {",
+              "  pm.expect(data.total).to.eql(data.reports.length);",
+              "  pm.expect(data.passed + data.failed).to.eql(data.total);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/assignments/{{assignmentId}}/reports"
+      }
+    },
+    {
+      "name": "11. Get Assignment Dashboard (HTML)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/assignments/{{assignmentId}}/dashboard"
+      }
+    },
+    {
+      "name": "12. Get Submission Build Card (HTML)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/submissions/{{submissionId}}/card"
+      }
+    }
+  ]
+}

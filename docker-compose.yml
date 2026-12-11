@@ -1,0 +1,95 @@
+services:
+  storing-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: storing
+      POSTGRES_USER: storing
+      POSTGRES_PASSWORD: storing
+    volumes:
+      - storing-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storing -d storing"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  analysis-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: analysis
+      POSTGRES_USER: analysis
+      POSTGRES_PASSWORD: analysis
+    volumes:
+      - analysis-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analysis -d analysis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  file-storing:
+    build:
+      context: .
+      dockerfile: cmd/file-storing/Dockerfile
+    environment:
+      PORT: "8081"
+      DATABASE_URL: postgres://storing:storing@storing-db:5432/storing?sslmode=disable
+      STORAGE_DIR: /data/files
+      MAX_FILE_SIZE_BYTES: "20971520"
+    volumes:
+      - storing-files:/data/files
+    depends_on:
+      storing-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/file-storing", "--healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  file-analysis:
+    build:
+      context: .
+      dockerfile: cmd/file-analysis/Dockerfile
+    environment:
+      PORT: "8082"
+      DATABASE_URL: postgres://analysis:analysis@analysis-db:5432/analysis?sslmode=disable
+      STORING_BASE_URL: http://file-storing:8081
+      HTTP_TIMEOUT_SECONDS: "10"
+      MAX_FILE_SIZE_BYTES: "20971520"
+    depends_on:
+      analysis-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/file-analysis", "--healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  gateway:
+    build:
+      context: .
+      dockerfile: cmd/gateway/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      STORING_BASE_URL: http://file-storing:8081
+      ANALYSIS_BASE_URL: http://file-analysis:8082
+      HTTP_TIMEOUT_SECONDS: "10"
+      MAX_FILE_SIZE_BYTES: "20971520"
+    depends_on:
+      file-storing:
+        condition: service_healthy
+      file-analysis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/gateway", "--healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  storing-db-data:
+  storing-files:
+  analysis-db-data:

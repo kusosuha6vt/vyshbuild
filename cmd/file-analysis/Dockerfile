@@ -1,0 +1,20 @@
+FROM golang:1.24-alpine AS builder
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY cmd/file-analysis ./cmd/file-analysis
+COPY internal/httpx ./internal/httpx
+COPY internal/analysis ./internal/analysis
+
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/file-analysis ./cmd/file-analysis
+
+FROM alpine:3.21
+RUN adduser -D -u 10001 appuser
+WORKDIR /app
+COPY --from=builder /out/file-analysis /app/file-analysis
+USER appuser
+
+EXPOSE 8082
+ENTRYPOINT ["/app/file-analysis"]

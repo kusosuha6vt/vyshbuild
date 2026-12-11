@@ -1,0 +1,11 @@
+.git
+.gitignore
+bin/
+data/
+postman/
+samples/
+README.md
+docker-compose.yml
+coverage.out
+*.out
+.DS_Store

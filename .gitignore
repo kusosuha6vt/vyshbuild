@@ -1,0 +1,7 @@
+bin/
+coverage.out
+*.out
+.DS_Store
+.idea/
+.vscode/
+data/
